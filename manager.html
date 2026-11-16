@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manager — index.json & QR-codes</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    header {
+      padding: 1rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    header p  { margin: 0.4rem 0 0; color: #555; font-size: 0.9rem; }
+
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    section {
+      background: #fff;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+
+    button {
+      font: inherit;
+      padding: 0.45rem 0.9rem;
+      border: 1px solid #0078d4;
+      background: #0078d4;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: #0063b1; }
+    button.secundair {
+      background: #fff;
+      color: #0078d4;
+    }
+    button.secundair:hover { background: #eef6fd; }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #dropzone {
+      border: 2px dashed #bbb;
+      border-radius: 8px;
+      padding: 1.5rem;
+      text-align: center;
+      color: #666;
+      background: #fafafa;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    #dropzone.hover {
+      background: #eef6fd;
+      border-color: #0078d4;
+      color: #0078d4;
+    }
+
+    #lijst {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    #lijst li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.6rem;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin-bottom: 0.4rem;
+      cursor: grab;
+    }
+    #lijst li.dragging { opacity: 0.4; }
+    #lijst li.drop-target { border-color: #0078d4; background: #eef6fd; }
+    #lijst li.uitgesloten { opacity: 0.5; }
+
+    #lijst .handvat { cursor: grab; color: #999; user-select: none; }
+    #lijst .nr      { font-weight: 700; color: #0078d4; min-width: 2rem; }
+    #lijst .naam    { flex: 1; }
+    #lijst .titel   { color: #555; font-size: 0.9rem; }
+    #lijst .knoppen { display: flex; gap: 0.25rem; }
+    #lijst .knoppen button {
+      padding: 0.2rem 0.5rem;
+      font-size: 0.9rem;
+      background: #fff;
+      color: #0078d4;
+    }
+    #lijst input[type="checkbox"] {
+      width: 1.1rem;
+      height: 1.1rem;
+      cursor: pointer;
+    }
+
+    #status { margin-top: 0.5rem; font-size: 0.9rem; color: #555; }
+    #status.fout { color: #b00020; }
+
+    #json-preview {
+      width: 100%;
+      min-height: 8rem;
+      font-family: ui-monospace, monospace;
+      font-size: 0.85rem;
+      padding: 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fafafa;
+      resize: vertical;
+      margin-top: 0.6rem;
+    }
+
+    .rij {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.6rem;
+    }
+
+    #url-waarschuwing {
+      font-size: 0.85rem;
+      color: #b00020;
+      margin: 0.5rem 0 0;
+    }
+
+    /* ---------- QR-print ---------- */
+    #qr-vel {
+      display: none;
+    }
+
+    @media print {
+      body > *:not(#qr-vel) { display: none !important; }
+      #qr-vel { display: block !important; }
+
+      #qr-vel h1 {
+        font-size: 1.2rem;
+        margin: 0 0 0.5rem;
+      }
+      #qr-vel p {
+        margin: 0 0 1rem;
+        color: #444;
+        font-size: 0.9rem;
+      }
+      #qr-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.8rem;
+      }
+      .qr-kaart {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 0.6rem;
+        text-align: center;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .qr-kaart .nummer {
+        font-weight: 700;
+        color: #0078d4;
+        font-size: 0.9rem;
+      }
+      .qr-kaart .titel {
+        font-size: 0.95rem;
+        font-weight: 600;
+        margin: 0.2rem 0 0.4rem;
+        min-height: 2.4em;
+      }
+      .qr-kaart img {
+        width: 100%;
+        max-width: 180px;
+        height: auto;
+      }
+      .qr-kaart .url {
+        font-size: 0.7rem;
+        color: #666;
+        word-break: break-all;
+        margin-top: 0.3rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Manager — index.json & QR-codes</h1>
+    <p>Kies je <code>data</code>-map, bepaal de volgorde, schrijf <code>index.json</code> weg en print de QR-codes.</p>
+  </header>
+
+  <main>
+    <!-- Stap 1: map laden -->
+    <section>
+      <h2>1. Data-map laden</h2>
+      <div id="dropzone">
+        Sleep je <strong>data</strong>-map hierheen, of
+        <button type="button" id="kies-map-knop" class="secundair">kies een map…</button>
+        <input type="file" id="map-input" webkitdirectory directory multiple hidden>
+      </div>
+      <p id="status"></p>
+    </section>
+
+    <!-- Stap 2: volgorde -->
+    <section id="volgorde-sectie" hidden>
+      <h2>2. Volgorde bepalen</h2>
+      <p style="margin-top:0;color:#555;font-size:0.9rem;">
+        Sleep aan het handvat om te verplaatsen. Vink uit wat je niet in <code>index.json</code> wil.
+      </p>
+      <ul id="lijst"></ul>
+      <div class="rij">
+        <button type="button" id="alles-aan-knop" class="secundair">Alles aan</button>
+        <button type="button" id="alles-uit-knop" class="secundair">Alles uit</button>
+        <button type="button" id="sorteer-knop" class="secundair">Sorteer op naam</button>
+      </div>
+    </section>
+
+    <!-- Stap 3: index.json -->
+    <section id="json-sectie" hidden>
+      <h2>3. <code>index.json</code> wegschrijven</h2>
+      <p style="margin-top:0;color:#555;font-size:0.9rem;">
+        Koppel je <code>data</code>-map één keer. Daarna schrijft de manager
+        <code>index.json</code> rechtstreeks weg — geen download meer nodig.
+        (Vereist Chrome of Edge.)
+      </p>
+      <div class="rij">
+        <button type="button" id="koppel-map-knop" class="secundair">Koppel data-map…</button>
+        <button type="button" id="schrijf-json-knop" disabled>Schrijf index.json</button>
+        <span id="map-status" style="font-size:0.9rem;color:#555;"></span>
+      </div>
+      <textarea id="json-preview" spellcheck="false" readonly></textarea>
+      <div class="rij">
+        <button type="button" id="download-json-knop" class="secundair">Download als fallback</button>
+        <button type="button" id="kopieer-json-knop" class="secundair">Kopieer JSON</button>
+      </div>
+    </section>
+
+    <!-- Stap 4: QR-codes -->
+    <section id="qr-sectie" hidden>
+      <h2>4. QR-codes afdrukken</h2>
+      <p style="margin-top:0;color:#555;font-size:0.9rem;">
+        De QR-codes moeten een <strong>http(s)-adres</strong> bevatten dat vanaf
+        andere toestellen bereikbaar is (bv. je GitHub Pages-URL, of
+        <code>http://&lt;jouw-ip&gt;:8000/viewer.html</code> op je lokale netwerk).
+        Een <code>file://</code>-pad werkt alleen op deze pc.
+      </p>
+      <div class="rij">
+        <label for="basis-url" style="font-size:0.9rem;">Basis-URL van de viewer:</label>
+        <input type="text" id="basis-url" style="flex:1;min-width:280px;padding:0.4rem 0.6rem;
+               border:1px solid #ccc;border-radius:6px;font:inherit;">
+      </div>
+      <p id="url-waarschuwing" style="display:none;">
+        ⚠ Deze URL begint met <code>file://</code> — QR-codes werken dan alleen op deze pc.
+        Gebruik een http(s)-adres.
+      </p>
+      <div class="rij">
+        <button type="button" id="print-qr-knop">Print QR-codes</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Print-only QR-vel -->
+  <div id="qr-vel">
+    <h1 id="qr-vel-titel">QR-codes</h1>
+    <p id="qr-vel-subtitel"></p>
+    <div id="qr-grid"></div>
+  </div>
+
+  <!-- QR-generator (qrcodejs, MIT) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+  <script>
+  // ---------- State ----------
+  let mappen = [];         // [{ map, data, ingeschakeld }]
+  let sleepIndex = null;   // huidige drag-index
+  let dataDirHandle = null;
+
+  const dropzone        = document.getElementById('dropzone');
+  const kiesMapKnop     = document.getElementById('kies-map-knop');
+  const mapInput        = document.getElementById('map-input');
+  const statusEl        = document.getElementById('status');
+  const lijstEl         = document.getElementById('lijst');
+  const volgordeSectie  = document.getElementById('volgorde-sectie');
+  const jsonSectie      = document.getElementById('json-sectie');
+  const qrSectie        = document.getElementById('qr-sectie');
+  const jsonPreview     = document.getElementById('json-preview');
+  const basisUrlInput   = document.getElementById('basis-url');
+  const urlWaarschuwing = document.getElementById('url-waarschuwing');
+  const qrVel           = document.getElementById('qr-vel');
+  const qrGrid          = document.getElementById('qr-grid');
+  const qrVelTitel      = document.getElementById('qr-vel-titel');
+  const qrVelSubtitel   = document.getElementById('qr-vel-subtitel');
+
+  const koppelMapKnop   = document.getElementById('koppel-map-knop');
+  const schrijfJsonKnop = document.getElementById('schrijf-json-knop');
+  const mapStatus       = document.getElementById('map-status');
+
+  // Standaard basis-URL: huidige map + viewer.html
+  basisUrlInput.value = new URL('viewer.html', location.href).href;
+
+  // ---------- Status ----------
+  function zetStatus(tekst, isFout = false) {
+    statusEl.textContent = tekst || '';
+    statusEl.classList.toggle('fout', !!isFout);
+  }
+
+  // ---------- Basis-URL check ----------
+  function checkBasisUrl() {
+    const v = basisUrlInput.value.trim();
+    urlWaarschuwing.style.display = v.startsWith('file:') ? 'block' : 'none';
+  }
+  basisUrlInput.addEventListener('input', checkBasisUrl);
+  checkBasisUrl();
+
+  // ---------- Map laden (via input of drag-and-drop) ----------
+  kiesMapKnop.addEventListener('click', () => mapInput.click());
+
+  mapInput.addEventListener('change', () => {
+    if (mapInput.files && mapInput.files.length) {
+      verwerkBestanden(Array.from(mapInput.files));
+    }
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('hover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('hover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('hover');
+    const items = e.dataTransfer.items;
+    if (!items) return;
+
+    const bestanden = [];
+    let pending = 0;
+    let klaar = false;
+
+    const maybeFinish = () => {
+      if (pending === 0 && klaar) verwerkBestanden(bestanden);
+    };
+
+    for (const item of items) {
+      const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
+      if (!entry) continue;
+
+      const loop = (ent, pad) => {
+        if (ent.isFile) {
+          pending++;
+          ent.file((file) => {
+            bestanden.push({ file, pad: pad + file.name });
+            pending--;
+            maybeFinish();
+          });
+        } else if (ent.isDirectory) {
+          pending++;
+          const reader = ent.createReader();
+          reader.readEntries((entries) => {
+            entries.forEach((child) => loop(child, pad + ent.name + '/'));
+            pending--;
+            maybeFinish();
+          });
+        }
+      };
+      loop(entry, '');
+    }
+
+    setTimeout(() => { klaar = true; maybeFinish(); }, 0);
+
+    setTimeout(() => {
+      if (bestanden.length === 0 && e.dataTransfer.files && e.dataTransfer.files.length) {
+        verwerkBestanden(Array.from(e.dataTransfer.files));
+      }
+    }, 300);
+  });
+
+  // ---------- Bestanden verwerken tot mappen[] ----------
+  async function verwerkBestanden(bestanden) {
+    zetStatus('Bezig met inlezen…');
+
+    const perMap = new Map();
+
+    bestanden.forEach((b) => {
+      const pad = (b.pad || b.file.webkitRelativePath || b.file.name).replace(/\\/g, '/');
+      const delen = pad.split('/').filter(Boolean);
+
+      const dataIdx = delen.lastIndexOf('data');
+      if (dataIdx === -1) return;
+
+      const rest = delen.slice(dataIdx + 1);
+      if (rest.length !== 2) return;
+      const [mapnaam, bestandsnaam] = rest;
+
+      if (bestandsnaam.toLowerCase() !== 'data.json') return;
+
+      perMap.set(mapnaam, { file: b.file });
+    });
+
+    if (perMap.size === 0) {
+      zetStatus('Geen mappen met een data.json gevonden. Sleep de map "data" (met submappen erin).', true);
+      return;
+    }
+
+    const resultaten = [];
+    for (const [mapnaam, info] of perMap.entries()) {
+      try {
+        const tekst = await info.file.text();
+        const data = JSON.parse(tekst);
+        resultaten.push({ map: mapnaam, data, ingeschakeld: true });
+      } catch (err) {
+        console.warn('Kon data.json niet lezen voor', mapnaam, err);
+      }
+    }
+
+    resultaten.sort((a, b) => a.map.localeCompare(b.map, 'nl'));
+
+    mappen = resultaten;
+
+    zetStatus(mappen.length + ' map(pen) geladen.');
+    toonLijst();
+    volgordeSectie.hidden = false;
+    jsonSectie.hidden = false;
+    qrSectie.hidden = false;
+    updateJsonPreview();
+  }
+
+  // ---------- Lijst renderen ----------
+  function toonLijst() {
+    lijstEl.innerHTML = '';
+    mappen.forEach((item, i) => {
+      const li = document.createElement('li');
+      li.draggable = true;
+      li.dataset.index = i;
+      if (!item.ingeschakeld) li.classList.add('uitgesloten');
+
+      // Handvat
+      const handvat = document.createElement('span');
+      handvat.className = 'handvat';
+      handvat.textContent = '⋮⋮';
+      handvat.title = 'Sleep om te verplaatsen';
+
+      // Nummer
+      const nr = document.createElement('span');
+      nr.className = 'nr';
+      nr.textContent = (i + 1) + '.';
+
+      // Naam (mapnaam)
+      const naam = document.createElement('span');
+      naam.className = 'naam';
+      naam.textContent = item.map;
+
+      // Titel (uit data.json, indien aanwezig)
+      const titel = document.createElement('span');
+      titel.className = 'titel';
+      titel.textContent = typeof item.data.titel === 'string' ? item.data.titel : '';
+
+      // Checkbox
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = item.ingeschakeld;
+      cb.title = 'Opnemen in index.json';
+      cb.addEventListener('change', () => {
+        item.ingeschakeld = cb.checked;
+        li.classList.toggle('uitgesloten', !cb.checked);
+        updateJsonPreview();
+      });
+
+      // Knoppen ↑ ↓
+      const knoppen = document.createElement('span');
+      knoppen.className = 'knoppen';
+
+      const omhoog = document.createElement('button');
+      omhoog.type = 'button';
+      omhoog.textContent = '↑';
+      omhoog.disabled = i === 0;
+      omhoog.addEventListener('click', () => verplaats(i, i - 1));
+
+      const omlaag = document.createElement('button');
+      omlaag.type = 'button';
+      omlaag.textContent = '↓';
+      omlaag.disabled = i === mappen.length - 1;
+      omlaag.addEventListener('click', () => verplaats(i, i + 1));
+
+      knoppen.appendChild(omhoog);
+      knoppen.appendChild(omlaag);
+
+      li.appendChild(handvat);
+      li.appendChild(nr);
+      li.appendChild(naam);
+      li.appendChild(titel);
+      li.appendChild(cb);
+      li.appendChild(knoppen);
+
+      // Drag-and-drop events
+      li.addEventListener('dragstart', (e) => {
+        sleepIndex = i;
+        li.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(i));
+      });
+      li.addEventListener('dragend', () => {
+        li.classList.remove('dragging');
+        sleepIndex = null;
+        document.querySelectorAll('#lijst li').forEach((el) => el.classList.remove('drop-target'));
+      });
+      li.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (sleepIndex === null || sleepIndex === i) return;
+        li.classList.add('drop-target');
+      });
+      li.addEventListener('dragleave', () => li.classList.remove('drop-target'));
+      li.addEventListener('drop', (e) => {
+        e.preventDefault();
+        li.classList.remove('drop-target');
+        if (sleepIndex === null || sleepIndex === i) return;
+        verplaats(sleepIndex, i);
+      });
+
+      lijstEl.appendChild(li);
+    });
+  }
+
+  function verplaats(van, naar) {
+    if (naar < 0 || naar >= mappen.length) return;
+    const [item] = mappen.splice(van, 1);
+    mappen.splice(naar, 0, item);
+    toonLijst();
+    updateJsonPreview();
+  }
+
+  // ---------- JSON preview ----------
+  function updateJsonPreview() {
+    const fotos = mappen.filter((m) => m.ingeschakeld).map((m) => m.map);
+    const json = { fotos };
+    jsonPreview.value = JSON.stringify(json, null, 2);
+  }
+
+  // ---------- Knoppen: alles aan/uit/sorteer ----------
+  document.getElementById('alles-aan-knop').addEventListener('click', () => {
+    mappen.forEach((m) => (m.ingeschakeld = true));
+    toonLijst();
+    updateJsonPreview();
+  });
+  document.getElementById('alles-uit-knop').addEventListener('click', () => {
+    mappen.forEach((m) => (m.ingeschakeld = false));
+    toonLijst();
+    updateJsonPreview();
+  });
+  document.getElementById('sorteer-knop').addEventListener('click', () => {
+    mappen.sort((a, b) => a.map.localeCompare(b.map, 'nl'));
+    toonLijst();
+    updateJsonPreview();
+  });
+
+  // ---------- Directory handle (File System Access API) ----------
+  koppelMapKnop.addEventListener('click', async () => {
+    if (!window.showDirectoryPicker) {
+      mapStatus.textContent = 'Deze browser ondersteunt geen mapkoppeling. Gebruik Chrome of Edge.';
+      return;
+    }
+    try {
+      dataDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      mapStatus.textContent = 'Gekoppeld: ' + dataDirHandle.name;
+      schrijfJsonKnop.disabled = false;
+    } catch (err) {
+      if (err.name !== 'AbortError') console.error(err);
+    }
+  });
+
+  schrijfJsonKnop.addEventListener('click', async () => {
+    if (!dataDirHandle) return;
+    try {
+      // Vraag schrijftoestemming (eerste keer per sessie)
+      const permissie = await dataDirHandle.requestPermission({ mode: 'readwrite' });
+      if (permissie !== 'granted') {
+        mapStatus.textContent = 'Schrijftoestemming geweigerd.';
+        return;
+      }
+      const bestand = await dataDirHandle.getFileHandle('index.json', { create: true });
+      const writable = await bestand.createWritable();
+      await writable.write(jsonPreview.value);
+      await writable.close();
+      mapStatus.textContent =
+        'index.json weggeschreven op ' + new Date().toLocaleTimeString('nl-BE');
+    } catch (err) {
+      console.error(err);
+      mapStatus.textContent = 'Schrijven mislukt: ' + err.message;
+    }
+  });
+
+  // ---------- index.json downloaden / kopiëren (fallback) ----------
+  document.getElementById('download-json-knop').addEventListener('click', () => {
+    const blob = new Blob([jsonPreview.value], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('kopieer-json-knop').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(jsonPreview.value);
+      zetStatus('JSON gekopieerd naar klembord.');
+    } catch {
+      jsonPreview.select();
+      document.execCommand('copy');
+      zetStatus('JSON gekopieerd.');
+    }
+  });
+
+  // ---------- QR-codes ----------
+  function bouwQrVel() {
+    qrGrid.innerHTML = '';
+
+    const actieve = mappen.filter((m) => m.ingeschakeld);
+    qrVelTitel.textContent = document.title.replace('Manager — ', '');
+    qrVelSubtitel.textContent =
+      actieve.length + ' item(s) — ' + new Date().toLocaleString('nl-BE');
+
+    actieve.forEach((item, i) => {
+      const nummer = i + 1;
+      const url = new URL(basisUrlInput.value);
+      url.searchParams.set('foto', String(nummer));
+
+      const kaart = document.createElement('div');
+      kaart.className = 'qr-kaart';
+
+      const nr = document.createElement('div');
+      nr.className = 'nummer';
+      nr.textContent = 'Foto ' + nummer;
+
+      const titel = document.createElement('div');
+      titel.className = 'titel';
+      titel.textContent =
+        (typeof item.data.titel === 'string' && item.data.titel) || item.map;
+
+      const qrDiv = document.createElement('div');
+      new QRCode(qrDiv, {
+        text: url.href,
+        width: 180,
+        height: 180,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      const urlEl = document.createElement('div');
+      urlEl.className = 'url';
+      urlEl.textContent = url.href;
+
+      kaart.appendChild(nr);
+      kaart.appendChild(titel);
+      kaart.appendChild(qrDiv);
+      kaart.appendChild(urlEl);
+      qrGrid.appendChild(kaart);
+    });
+  }
+
+  document.getElementById('print-qr-knop').addEventListener('click', () => {
+    bouwQrVel();
+    // Even wachten zodat QR-afbeeldingen gerenderd zijn
+    setTimeout(() => window.print(), 150);
+  });
+  </script>
+</body>
+</html>

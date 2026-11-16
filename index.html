@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactieve foto's</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="pagina-titel">DvM's Interactieve gids</h1>
+  </header>
+
+  <main>
+    <!-- Startscherm / overzicht -->
+    <section id="start-scherm" class="verborgen">
+      <h2 id="start-scherm-titel"></h2>
+      <ul id="start-lijst"></ul>
+    </section>
+
+    <section id="foto-container" class="verborgen">
+      <img id="hoofdafbeelding" src="" alt="Hoofdfoto">
+      <div id="hotspot-laag"></div>
+    </section>
+
+    <section id="tekst-blok" class="verborgen">
+      <p id="algemene-tekst"></p>
+    </section>
+  </main>
+
+  <!-- Detailpaneel -->
+  <div id="detail-modal" class="verborgen" role="dialog" aria-modal="true">
+    <div class="modal-inhoud">
+      <button id="sluit-knop" aria-label="Sluiten">✕</button>
+      <img id="detail-afbeelding" src="" alt="">
+      <h2 id="detail-titel"></h2>
+      <p id="detail-uitleg"></p>
+    </div>
+  </div>
+
+  <!-- Gecombineerde bedieningsbalk onderaan -->
+  <div id="bedieningsbalk" role="group" aria-label="Bediening">
+    <button id="overzicht-knop" type="button" aria-label="Terug naar overzicht" title="Overzicht">☰</button>
+
+    <div id="audio-bediening">
+      <button id="play-pause-knop" type="button" aria-label="Pauze">⏸</button>
+      <button id="mute-knop" type="button" aria-label="Dempen">🔊</button>
+    </div>
+
+    <div id="scheiding" aria-hidden="true"></div>
+
+    <nav id="foto-navigatie" aria-label="Fotonavigatie">
+      <button id="vorige-knop" type="button" aria-label="Vorige foto">‹</button>
+      <label for="foto-nummer" class="verborgen-label">Fotonummer</label>
+      <input id="foto-nummer" type="number" min="1" value="1" inputmode="numeric">
+      <span id="foto-totaal">/ 1</span>
+      <button id="volgende-knop" type="button" aria-label="Volgende foto">›</button>
+    </nav>
+  </div>
+
+  <script src="setup.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

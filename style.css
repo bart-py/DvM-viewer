@@ -1,0 +1,383 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #f5f5f5;
+  color: #222;
+}
+
+header {
+  padding: 1rem 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+}
+
+h1 { margin: 0; font-size: 1.4rem; }
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem;
+  padding-bottom: calc(var(--balk-hoogte, 4rem) + 2rem);
+}
+
+:root {
+  --balk-hoogte: 4rem;
+}
+
+/* Generieke verbergklasse — wint altijd */
+.verborgen { display: none !important; }
+
+/* ---------- Startscherm / overzicht ---------- */
+#start-scherm {
+  display: block;
+  background: #fff;
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+}
+
+#start-scherm.verborgen { display: none !important; }
+
+#start-scherm-titel {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+#start-lijst {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#start-lijst li { margin: 0; }
+#start-lijst li + li { margin-top: 0.5rem; }
+
+#start-lijst button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 1rem;
+  color: inherit;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+#start-lijst button:hover,
+#start-lijst button:focus {
+  background: #eef6fd;
+  border-color: #0078d4;
+  outline: none;
+}
+
+#start-lijst .nummer {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: #0078d4;
+  min-width: 1.8rem;
+}
+
+#start-lijst .titel {
+  font-weight: 500;
+}
+
+/* ---------- Foto + hotspots ---------- */
+#foto-container {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  line-height: 0;
+}
+
+#foto-container.verborgen { display: none !important; }
+
+#hoofdafbeelding {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+
+#hotspot-laag {
+  position: absolute;
+  inset: 0;
+}
+
+.hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid #0078d4;
+  color: #0078d4;
+  font-weight: bold;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.hotspot:hover,
+.hotspot:focus {
+  transform: translate(-50%, -50%) scale(1.15);
+  background: #0078d4;
+  color: #fff;
+  outline: none;
+}
+
+/* ---------- Tekstblok ---------- */
+#tekst-blok {
+  background: #fff;
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+  margin-top: 1rem;
+}
+
+#tekst-blok.verborgen { display: none !important; }
+
+/* ---------- Detail-modal ---------- */
+#detail-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 100;
+}
+
+#detail-modal.verborgen { display: none !important; }
+
+.modal-inhoud {
+  background: #fff;
+  border-radius: 10px;
+  max-width: 700px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  position: relative;
+}
+
+.modal-inhoud img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+#sluit-knop {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #555;
+}
+
+#sluit-knop:hover { color: #000; }
+
+.modal-inhoud h2 { margin-top: 0.5rem; }
+
+/* ---------- Gecombineerde bedieningsbalk ---------- */
+#bedieningsbalk {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  padding: 0.35rem 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  z-index: 200;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  max-width: calc(100vw - 2rem);
+}
+
+#overzicht-knop {
+  background: transparent;
+  border: none;
+  font-size: 1.2rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #0078d4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+#overzicht-knop:hover,
+#overzicht-knop:focus {
+  background: rgba(0,120,212,0.12);
+  outline: none;
+}
+
+#overzicht-knop.verborgen { display: none !important; }
+
+#audio-bediening {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 999px;
+  padding: 0.2rem;
+}
+
+#audio-bediening button {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1.2rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+#audio-bediening button:hover,
+#audio-bediening button:focus {
+  background: rgba(255,255,255,0.2);
+  outline: none;
+}
+
+#audio-bediening button:disabled,
+#foto-navigatie button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#scheiding {
+  width: 1px;
+  height: 1.8rem;
+  background: #ccc;
+  flex: 0 0 auto;
+}
+
+#foto-navigatie {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+#foto-navigatie button {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0078d4;
+  flex: 0 0 auto;
+}
+
+#foto-navigatie button:hover:not(:disabled),
+#foto-navigatie button:focus:not(:disabled) {
+  background: rgba(0,120,212,0.12);
+  outline: none;
+}
+
+#foto-navigatie button:disabled {
+  color: #aaa;
+  cursor: default;
+}
+
+#foto-nummer {
+  width: 3rem;
+  min-width: 2.2rem;
+  padding: 0.25rem 0.3rem;
+  font-size: 1rem;
+  text-align: center;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  flex: 0 0 auto;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+#foto-nummer::-webkit-outer-spin-button,
+#foto-nummer::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#foto-totaal {
+  font-size: 0.95rem;
+  color: #555;
+  flex: 0 0 auto;
+}
+
+/* ---------- Toegankelijkheid ---------- */
+.verborgen-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Kleine schermen ---------- */
+@media (max-width: 400px) {
+  :root { --balk-hoogte: 3.6rem; }
+
+  #bedieningsbalk { gap: 0.25rem; padding: 0.3rem 0.4rem; }
+
+  #overzicht-knop,
+  #audio-bediening button,
+  #foto-navigatie button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  #audio-bediening button { font-size: 1.05rem; }
+  #overzicht-knop { font-size: 1.05rem; }
+
+  #foto-navigatie { gap: 0.2rem; }
+  #foto-navigatie button { font-size: 1.4rem; }
+
+  #foto-nummer {
+    width: 2.6rem;
+    font-size: 0.95rem;
+    padding: 0.2rem 0.25rem;
+  }
+
+  #foto-totaal { font-size: 0.85rem; }
+  #scheiding { height: 1.6rem; }
+
+  .hotspot {
+    width: 28px;
+    height: 28px;
+    font-size: 0.9rem;
+  }
+}
