@@ -3,62 +3,68 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Interactieve foto's</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Kies een leerstofset</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif;
+           background: #f5f5f5; color: #222; }
+    header { padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid #ddd; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    main { max-width: 700px; margin: 0 auto; padding: 1.5rem 1rem; }
+    #sets-lijst { list-style: none; margin: 0; padding: 0; }
+    #sets-lijst li + li { margin-top: 0.6rem; }
+    #sets-lijst a {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.9rem 1rem; background: #fff; border: 1px solid #ddd;
+      border-radius: 8px; text-decoration: none; color: inherit;
+      font-size: 1rem; transition: background 0.15s, border-color 0.15s;
+    }
+    #sets-lijst a:hover,
+    #sets-lijst a:focus { background: #eef6fd; border-color: #0078d4; outline: none; }
+    #sets-lijst .pijl { color: #0078d4; font-weight: 700; }
+    #melding { color: #555; }
+  </style>
 </head>
 <body>
   <header>
-    <h1 id="pagina-titel">DvM's Interactieve gids</h1>
+    <h1 id="titel">Kies een leerstofset</h1>
   </header>
-
   <main>
-    <!-- Startscherm / overzicht -->
-    <section id="start-scherm" class="verborgen">
-      <h2 id="start-scherm-titel"></h2>
-      <ul id="start-lijst"></ul>
-    </section>
-
-    <section id="foto-container" class="verborgen">
-      <img id="hoofdafbeelding" src="" alt="Hoofdfoto">
-      <div id="hotspot-laag"></div>
-    </section>
-
-    <section id="tekst-blok" class="verborgen">
-      <p id="algemene-tekst"></p>
-    </section>
+    <ul id="sets-lijst"></ul>
+    <p id="melding"></p>
   </main>
+  <script>
+    const lijst = document.getElementById('sets-lijst');
+    const melding = document.getElementById('melding');
 
-  <!-- Detailpaneel -->
-  <div id="detail-modal" class="verborgen" role="dialog" aria-modal="true">
-    <div class="modal-inhoud">
-      <button id="sluit-knop" aria-label="Sluiten">✕</button>
-      <img id="detail-afbeelding" src="" alt="">
-      <h2 id="detail-titel"></h2>
-      <p id="detail-uitleg"></p>
-    </div>
-  </div>
-
-  <!-- Gecombineerde bedieningsbalk onderaan -->
-  <div id="bedieningsbalk" role="group" aria-label="Bediening">
-    <button id="overzicht-knop" type="button" aria-label="Terug naar overzicht" title="Overzicht">☰</button>
-
-    <div id="audio-bediening">
-      <button id="play-pause-knop" type="button" aria-label="Pauze">⏸</button>
-      <button id="mute-knop" type="button" aria-label="Dempen">🔊</button>
-    </div>
-
-    <div id="scheiding" aria-hidden="true"></div>
-
-    <nav id="foto-navigatie" aria-label="Fotonavigatie">
-      <button id="vorige-knop" type="button" aria-label="Vorige foto">‹</button>
-      <label for="foto-nummer" class="verborgen-label">Fotonummer</label>
-      <input id="foto-nummer" type="number" min="1" value="1" inputmode="numeric">
-      <span id="foto-totaal">/ 1</span>
-      <button id="volgende-knop" type="button" aria-label="Volgende foto">›</button>
-    </nav>
-  </div>
-
-  <script src="setup.js"></script>
-  <script src="viewer.js"></script>
+    fetch('data/sets.json')
+      .then((r) => { if (!r.ok) throw new Error('geen sets.json'); return r.json(); })
+      .then((data) => {
+        const sets = data.sets || [];
+        if (sets.length === 0) {
+          melding.textContent = 'Nog geen sets gevonden.';
+          return;
+        }
+        sets.forEach((s) => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = 'viewer.html?set=' + encodeURIComponent(s.id);
+          const titel = document.createElement('span');
+          titel.textContent = s.titel || s.id;
+          titel.style.flex = '1';
+          const pijl = document.createElement('span');
+          pijl.className = 'pijl';
+          pijl.textContent = '→';
+          a.appendChild(titel);
+          a.appendChild(pijl);
+          li.appendChild(a);
+          lijst.appendChild(li);
+        });
+      })
+      .catch(() => {
+        melding.textContent =
+          'Kon data/sets.json niet laden. Open deze pagina via een lokale server of zorg dat sets.json bestaat.';
+      });
+  </script>
 </body>
 </html>

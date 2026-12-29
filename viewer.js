@@ -21,6 +21,9 @@ let alleFotos = [];
 let huidigeIndex = 0;
 let toonOverzicht = false;
 
+let alleSets = [];        // [{ id, titel }]
+let actieveSet = null;    // { id, titel }
+
 const bgAudio = new Audio();
 bgAudio.loop = true;
 bgAudio.preload = 'auto';
@@ -52,7 +55,7 @@ const tekstBlok = document.getElementById('tekst-blok');
 function fotoPad(map, relatief) {
   if (!relatief) return null;
   if (/^(https?:)?\/\//.test(relatief) || relatief.startsWith('/')) return relatief;
-  return SETUP.dataMap + '/' + map + '/' + relatief;
+  return SETUP.dataMap + '/' + actieveSet.id + '/' + map + '/' + relatief;
 }
 
 // ---------- Hulp: HTML strippen ----------
@@ -62,19 +65,73 @@ function stripHtml(html) {
   return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
 }
 
-// ---------- Hulp: ?foto=N uitlezen ----------
+// ---------- Hulp: URL-parameters ----------
+function leesParams() {
+  const p = new URLSearchParams(location.search);
+  return {
+    set: p.get('set'),
+    foto: p.get('foto')
+  };
+}
+
 function leesFotoParam() {
   const params = new URLSearchParams(location.search);
   const n = parseInt(params.get('foto'), 10);
-  if (Number.isInteger(n) && n >= 1 && n <= alleFotos.length) {
-    return n - 1;
-  }
+  if (Number.isInteger(n) && n >= 1 && n <= alleFotos.length) return n - 1;
   return null;
+}
+
+// ---------- sets.json laden ----------
+async function laadSets() {
+  try {
+    const r = await fetch(SETUP.dataMap + '/' + SETUP.setsBestand);
+    if (!r.ok) throw new Error('geen sets.json');
+    const data = await r.json();
+    alleSets = (data.sets || []).filter((s) => s && s.id);
+  } catch (err) {
+    console.warn('sets.json niet geladen:', err);
+    alleSets = [];
+  }
+}
+
+// ---------- Set kiezen ----------
+async function kiesSet(setId) {
+  // Bepaal welke set
+  let gekozen = null;
+  if (setId) {
+    gekozen = alleSets.find((s) => s.id === setId);
+  }
+  if (!gekozen && SETUP.standaardSet) {
+    gekozen = alleSets.find((s) => s.id === SETUP.standaardSet);
+  }
+  if (!gekozen && alleSets.length) {
+    gekozen = alleSets[0];
+  }
+
+  if (!gekozen) {
+    // Fallback: geen sets.json → oude modus
+    actieveSet = { id: '', titel: '' };
+    return;
+  }
+
+  actieveSet = { id: gekozen.id, titel: gekozen.titel || gekozen.id };
 }
 
 // ---------- Data laden ----------
 async function laadData() {
-  const indexPad = SETUP.dataMap + '/' + SETUP.indexBestand;
+  await laadSets();
+
+  const params = leesParams();
+  await kiesSet(params.set);
+
+  // Indexpad bepalen
+  let indexPad;
+  if (actieveSet.id) {
+    indexPad = SETUP.dataMap + '/' + actieveSet.id + '/' + SETUP.indexBestand;
+  } else {
+    indexPad = SETUP.dataMap + '/' + SETUP.indexBestand;
+  }
+
   const response = await fetch(indexPad);
   const index = await response.json();
   const mappen = index.fotos || [];
@@ -89,7 +146,9 @@ async function laadData() {
 
   const resultaten = await Promise.all(
     mappen.map(async (map) => {
-      const pad = SETUP.dataMap + '/' + map + '/' + SETUP.dataBestandPerMap;
+      const pad = SETUP.dataMap + '/' +
+        (actieveSet.id ? actieveSet.id + '/' : '') +
+        map + '/' + SETUP.dataBestandPerMap;
       try {
         const r = await fetch(pad);
         const data = await r.json();
@@ -131,8 +190,10 @@ async function laadData() {
 function bouwStartLijst() {
   startLijst.innerHTML = '';
 
+  // Kop: set-titel indien aanwezig
   if (SETUP.startSchermTitel) {
-    startSchermTitel.textContent = SETUP.startSchermTitel;
+    startSchermTitel.textContent = SETUP.startSchermTitel +
+      (actieveSet && actieveSet.titel ? ' — ' + actieveSet.titel : '');
     startSchermTitel.style.display = '';
   } else {
     startSchermTitel.style.display = 'none';
@@ -169,15 +230,15 @@ function toonStartScherm() {
   bgAudio.pause();
   huidigeBgPad = null;
 
-  // Lijst tonen, foto + tekst verbergen
   startScherm.classList.remove('verborgen');
   fotoContainer.classList.add('verborgen');
   tekstBlok.classList.add('verborgen');
 
-  // ☰-knop verbergen (je bent al in overzicht)
   overzichtKnop.classList.add('verborgen');
 
-  document.title = SETUP.tabTitel;
+  document.title = (actieveSet && actieveSet.titel)
+    ? actieveSet.titel + ' — ' + SETUP.tabTitel
+    : SETUP.tabTitel;
 
   werkNavigatieBij();
   updateKnoppen();
@@ -186,12 +247,10 @@ function toonStartScherm() {
 function toonFotoScherm() {
   toonOverzicht = false;
 
-  // Lijst écht weg, foto + tekst tonen
   startScherm.classList.add('verborgen');
   fotoContainer.classList.remove('verborgen');
   tekstBlok.classList.remove('verborgen');
 
-  // ☰-knop terug tonen
   overzichtKnop.classList.remove('verborgen');
 }
 
@@ -199,7 +258,6 @@ function toonFotoScherm() {
 function toonFoto(index) {
   if (index < 0 || index >= alleFotos.length) return;
 
-  // Eerst het foto-scherm zichtbaar maken (lijst verdwijnt)
   toonFotoScherm();
 
   stopTTS();
@@ -408,10 +466,7 @@ fotoNummerInput.addEventListener('change', () => {
 });
 
 fotoNummerInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    fotoNummerInput.blur();
-  }
+  if (e.key === 'Enter') { e.preventDefault(); fotoNummerInput.blur(); }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -441,7 +496,9 @@ bgAudio.addEventListener('error', () => bgAudio.pause());
 // ---------- Start ----------
 laadData().catch(err => {
   console.error(err);
-  const pad = SETUP.dataMap + '/' + SETUP.indexBestand;
+  const pad = actieveSet && actieveSet.id
+    ? SETUP.dataMap + '/' + actieveSet.id + '/' + SETUP.indexBestand
+    : SETUP.dataMap + '/' + SETUP.indexBestand;
   document.getElementById('algemene-tekst').textContent =
     'Kon ' + pad + ' niet laden. Open de pagina via een lokale server.';
   fotoContainer.classList.remove('verborgen');

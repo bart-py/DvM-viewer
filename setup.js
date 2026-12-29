@@ -1,20 +1,23 @@
 // setup.js — centrale configuratie
-// Pas deze waarden aan naar wens. Laad dit bestand vóór viewer.js.
-
 const SETUP = {
   // ---------- 1. Algemene site-instellingen ----------
-  paginaTitel: "DvM's Interactieve gids",   // <h1> in de header
-  tabTitel: "Interactieve foto's",          // tekst in de browser-tab
-  taal: "nl",                               // <html lang="...">
-  ttsTaal: "nl-BE",                         // taal/accent van de voorleesstem
-  faviconPad: "",                           // bv. "favicon.ico" (leeg = geen)
+  paginaTitel: "DvM's Interactieve gids",
+  tabTitel: "Interactieve foto's",
+  taal: "nl",
+  ttsTaal: "nl-BE",
+  faviconPad: "",
 
   // ---------- 2. Data & paden ----------
-  dataMap: "data",                // basismap met index.json + fotomappen
-  indexBestand: "index.json",     // overkoepelend indexbestand
-  dataBestandPerMap: "data.json", // databestand per foto-map
+  dataMap: "data",
+  indexBestand: "index.json",
+  dataBestandPerMap: "data.json",
+  setsBestand: "sets.json",        // nieuw: overzicht van alle sets
 
   // ---------- 3. Startscherm ----------
-  toonStartScherm: true,             		// toon bij start een overzichtslijst
-  startSchermTitel: "Kies een startpunt" 	// kop boven de lijst (leeg = geen kop)
+  toonStartScherm: true,
+  startSchermTitel: "Kies een startpunt",
+
+  // ---------- 4. Sets ----------
+  standaardSet: "",                 // leeg = eerste set uit sets.json
+  toonSetKiezer: true               // toon een "kies set"-knop in de bedieningsbalk
 };
