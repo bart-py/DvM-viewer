@@ -4,7 +4,7 @@ Lokale manager voor de interactieve gids.
 
 Start:
     python manager.py
-    of dubbelklik op dit bestand (Windows/macOS).
+    of dubbelklik op manager.bat / manager.command / manager.sh.
 
 Wat het script doet:
     1. Controleert of Flask geïnstalleerd is; zo niet, probeert het te installeren.
@@ -16,7 +16,7 @@ Wat het script doet:
 Je kunt dit script naast index.html / viewer.html / data/ zetten en het
 direct uitvoeren. De manager leest data/<set>/<foto>/data.json, laat je sets
 en fotomappen ordenen, schrijft data/sets.json + data/<set>/index.json weg,
-en genereert QR-codes per set.
+genereert QR-codes per set, en kan wijzigingen committen naar GitHub.
 """
 
 import json
@@ -57,7 +57,6 @@ def zorg_voor_flask():
         print(f"    {sys.executable} -m pip install flask")
         sys.exit(1)
 
-    # Probeer opnieuw te importeren
     try:
         import flask  # noqa: F401
     except ImportError:
@@ -70,7 +69,6 @@ def zorg_voor_flask():
 
 zorg_voor_flask()
 
-# Flask pas importeren na de controle
 from flask import Flask, jsonify, request, render_template_string  # noqa: E402
 
 app = Flask(__name__)
@@ -88,6 +86,63 @@ def kies_vrije_poort(start=START_POORT):
             except OSError:
                 poort += 1
     raise RuntimeError(f"Geen vrije poort gevonden tussen {start} en {start + 50}.")
+
+
+# ---------- Git-hulpfuncties ----------
+def git_run(*args, cwd=None, timeout=30):
+    """Voert een git-commando uit. Geeft (ok, stdout, stderr) terug."""
+    if cwd is None:
+        cwd = SCRIPT_DIR
+    try:
+        resultaat = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        return (
+            resultaat.returncode == 0,
+            resultaat.stdout.strip(),
+            resultaat.stderr.strip(),
+        )
+    except FileNotFoundError:
+        return (False, "", "git is niet geïnstalleerd of niet in PATH.")
+    except subprocess.TimeoutExpired:
+        return (False, "", "git-commando duurde te lang.")
+
+
+def git_status_info():
+    """Geeft info over de repo: of het een repo is, remote, branch, wijzigingen."""
+    info = {
+        "is_repo": False,
+        "remote": None,
+        "branch": None,
+        "gewijzigd": [],
+        "kan_committen": False,
+    }
+
+    ok, _, _ = git_run("rev-parse", "--is-inside-work-tree")
+    if not ok:
+        return info
+    info["is_repo"] = True
+
+    ok, out, _ = git_run("remote", "get-url", "origin")
+    if ok and out:
+        info["remote"] = out
+
+    ok, out, _ = git_run("rev-parse", "--abbrev-ref", "HEAD")
+    if ok and out:
+        info["branch"] = out
+
+    ok, out, _ = git_run("status", "--porcelain")
+    if ok:
+        for regel in out.splitlines():
+            if regel.strip():
+                info["gewijzigd"].append(regel)
+
+    info["kan_committen"] = bool(info["remote"]) and bool(info["gewijzigd"])
+    return info
 
 
 # ---------- Hulp: sets inlezen ----------
@@ -139,7 +194,6 @@ def lees_sets():
             "ingeschakeld": True,
         })
 
-    # Volgorde uit bestaande sets.json overnemen
     sets_pad = DATA_DIR / SETS_BESTAND
     if sets_pad.exists():
         try:
@@ -154,7 +208,6 @@ def lees_sets():
         except Exception as e:
             print(f"sets.json onleesbaar: {e}")
 
-    # Volgorde van fotomappen uit bestaande index.json overnemen
     for s in sets:
         index_pad = DATA_DIR / s["id"] / INDEX_BESTAND
         if index_pad.exists():
@@ -222,13 +275,64 @@ def api_sets_schrijf():
         return jsonify({"ok": False, "fout": str(e)}), 500
 
 
+@app.route("/api/git/status", methods=["GET"])
+def api_git_status():
+    return jsonify(git_status_info())
+
+
+@app.route("/api/git/commit", methods=["POST"])
+def api_git_commit():
+    try:
+        data = request.get_json(force=True) or {}
+        bericht = (data.get("bericht") or "").strip()
+        if not bericht:
+            bericht = "Update sets via manager"
+
+        info = git_status_info()
+        if not info["is_repo"]:
+            return jsonify({"ok": False, "fout": "Map is geen Git-repository."}), 400
+        if not info["remote"]:
+            return jsonify({"ok": False, "fout": "Geen Git-remote (origin) ingesteld."}), 400
+        if not info["gewijzigd"]:
+            return jsonify({"ok": False, "fout": "Geen wijzigingen om te committen."}), 400
+
+        # 1. add alles (gewijzigd, nieuw, verwijderd)
+        ok, out, err = git_run("add", "-A")
+        if not ok:
+            return jsonify({"ok": False, "fout": "git add faalde: " + (err or out)}), 500
+
+        # 2. commit
+        ok, out, err = git_run("commit", "-m", bericht)
+        if not ok:
+            return jsonify({"ok": False, "fout": "git commit faalde: " + (err or out)}), 500
+
+        # 3. push
+        ok, out, err = git_run("push", timeout=60)
+        if not ok:
+            return jsonify({
+                "ok": False,
+                "fout": "git push faalde: " + (err or out),
+                "hint": "Mogelijk moet je inloggen. Voer één keer handmatig "
+                        "'git push' uit in de terminal en vul je PAT in.",
+            }), 500
+
+        return jsonify({
+            "ok": True,
+            "bericht": bericht,
+            "commit": out,
+            "push": err or "Push geslaagd.",
+        })
+    except Exception as e:
+        return jsonify({"ok": False, "fout": str(e)}), 500
+
+
 # ---------- HTML-pagina ----------
 PAGINA = """<!DOCTYPE html>
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Manager — sets & QR</title>
+  <title>Manager — sets, QR & Git</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif;
@@ -343,6 +447,22 @@ PAGINA = """<!DOCTYPE html>
       height: auto;
     }
 
+    /* Git-tab */
+    #git-info { font-size: 0.9rem; line-height: 1.6; }
+    #git-info code { background: #f0f0f0; padding: 0.1rem 0.3rem;
+                     border-radius: 3px; font-size: 0.85rem; }
+    #git-wijzigingen { background: #fafafa; border: 1px solid #ddd;
+                       border-radius: 6px; padding: 0.5rem;
+                       font-family: ui-monospace, monospace;
+                       font-size: 0.8rem; white-space: pre-wrap;
+                       max-height: 10rem; overflow-y: auto;
+                       margin-top: 0.5rem; }
+    #git-bericht { flex: 1; min-width: 260px; padding: 0.4rem 0.6rem;
+                   border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+    #git-status { font-size: 0.9rem; margin-top: 0.6rem; color: #555; }
+    #git-status.fout { color: #b00020; }
+    #git-status.ok { color: #107c10; }
+
     @media print {
       body > *:not(#print-vel) { display: none !important; }
       #print-vel { display: block !important; }
@@ -356,7 +476,7 @@ PAGINA = """<!DOCTYPE html>
 </head>
 <body>
   <header>
-    <h1>Manager — sets & QR</h1>
+    <h1>Manager — sets, QR & Git</h1>
     <p>Vink sets aan/uit, pas titels aan, orden sets en fotomappen. Klik daarna op <strong>Schrijf alles weg</strong>.</p>
   </header>
 
@@ -364,6 +484,7 @@ PAGINA = """<!DOCTYPE html>
     <div id="tabs">
       <button type="button" id="tab-sets" class="actief">Sets</button>
       <button type="button" id="tab-qr">QR-codes</button>
+      <button type="button" id="tab-git">Git</button>
     </div>
 
     <!-- Tab: Sets -->
@@ -403,6 +524,26 @@ PAGINA = """<!DOCTYPE html>
       </div>
       <div id="qr-grid"></div>
     </section>
+
+    <!-- Tab: Git -->
+    <section id="pane-git" class="tab-pane">
+      <h2>Git — commit naar GitHub</h2>
+      <p style="margin-top:0;color:#555;font-size:0.9rem;">
+        Deze knop voert <code>git add -A</code>, <code>git commit</code> en
+        <code>git push</code> uit. Alle wijzigingen in de repo worden
+        meegenomen (inclusief nieuwe bestanden en verwijderingen).
+      </p>
+      <div id="git-info">Laden…</div>
+      <div class="rij">
+        <label for="git-bericht" style="font-size:0.9rem;">Commit-bericht:</label>
+        <input type="text" id="git-bericht" value="Update sets via manager">
+      </div>
+      <div class="rij">
+        <button type="button" id="git-commit-knop" disabled>Commit &amp; push naar GitHub</button>
+        <button type="button" id="git-herlaad-knop" class="secundair">Ververs status</button>
+      </div>
+      <p id="git-status"></p>
+    </section>
   </main>
 
   <!-- Alleen zichtbaar bij printen -->
@@ -430,12 +571,22 @@ PAGINA = """<!DOCTYPE html>
   const printTitel    = document.getElementById('print-titel');
   const printSubtitel = document.getElementById('print-subtitel');
   const printGrid     = document.getElementById('print-grid');
+  const gitInfo       = document.getElementById('git-info');
+  const gitBericht    = document.getElementById('git-bericht');
+  const gitCommitKnop = document.getElementById('git-commit-knop');
+  const gitHerlaadKnop = document.getElementById('git-herlaad-knop');
+  const gitStatus     = document.getElementById('git-status');
 
   basisUrlInput.value = new URL('viewer.html', location.href).href;
 
   function zetStatus(tekst, isFout = false) {
     statusEl.textContent = tekst || '';
     statusEl.classList.toggle('fout', !!isFout);
+  }
+
+  function zetGitStatus(tekst, soort = '') {
+    gitStatus.textContent = tekst || '';
+    gitStatus.className = soort;
   }
 
   // ---------- Tabs ----------
@@ -447,6 +598,10 @@ PAGINA = """<!DOCTYPE html>
   }
   document.getElementById('tab-sets').addEventListener('click', () => toonTab('sets'));
   document.getElementById('tab-qr').addEventListener('click', () => toonTab('qr'));
+  document.getElementById('tab-git').addEventListener('click', () => {
+    toonTab('git');
+    laadGitStatus();
+  });
 
   // ---------- Laden ----------
   async function laadSets() {
@@ -702,6 +857,7 @@ PAGINA = """<!DOCTYPE html>
         'sets.json + ' + data.index + ' index.json weggeschreven (' +
         data.sets + ' sets actief).'
       );
+      laadGitStatus();
     } catch (err) {
       zetStatus('Schrijven mislukt: ' + err.message, true);
     } finally {
@@ -798,8 +954,94 @@ PAGINA = """<!DOCTYPE html>
     setTimeout(() => window.print(), 200);
   });
 
+  // ---------- Git ----------
+  async function laadGitStatus() {
+    gitInfo.textContent = 'Laden…';
+    gitCommitKnop.disabled = true;
+    zetGitStatus('');
+    try {
+      const r = await fetch('/api/git/status');
+      const info = await r.json();
+
+      if (!info.is_repo) {
+        gitInfo.innerHTML =
+          'Deze map is <strong>geen Git-repository</strong>. ' +
+          'Commit-knop is uitgeschakeld.';
+        return;
+      }
+
+      const regels = [];
+      regels.push('<div><strong>Repository:</strong> ja</div>');
+      if (info.remote) {
+        regels.push('<div><strong>Remote:</strong> <code>' + escapeHtml(info.remote) + '</code></div>');
+      } else {
+        regels.push('<div><strong>Remote:</strong> <em>geen origin ingesteld</em></div>');
+      }
+      if (info.branch) {
+        regels.push('<div><strong>Branch:</strong> <code>' + escapeHtml(info.branch) + '</code></div>');
+      }
+
+      if (info.gewijzigd.length === 0) {
+        regels.push('<div style="margin-top:0.5rem;"><strong>Wijzigingen:</strong> geen — alles is gecommit.</div>');
+      } else {
+        regels.push('<div style="margin-top:0.5rem;"><strong>Wijzigingen (' +
+          info.gewijzigd.length + '):</strong></div>');
+        regels.push('<div id="git-wijzigingen">' +
+          escapeHtml(info.gewijzigd.join('\\n')) + '</div>');
+      }
+
+      gitInfo.innerHTML = regels.join('');
+
+      if (!info.remote) {
+        zetGitStatus('Geen remote ingesteld. Voeg er één toe met: git remote add origin <url>', 'fout');
+      } else if (info.gewijzigd.length === 0) {
+        zetGitStatus('Geen wijzigingen om te committen.', '');
+      } else {
+        gitCommitKnop.disabled = false;
+        zetGitStatus('Klaar om te committen.', '');
+      }
+    } catch (err) {
+      gitInfo.textContent = 'Kon git-status niet laden: ' + err.message;
+    }
+  }
+
+  gitHerlaadKnop.addEventListener('click', laadGitStatus);
+
+  gitCommitKnop.addEventListener('click', async () => {
+    gitCommitKnop.disabled = true;
+    zetGitStatus('Bezig met committen en pushen…', '');
+    try {
+      const r = await fetch('/api/git/commit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bericht: gitBericht.value }),
+      });
+      const data = await r.json();
+      if (!data.ok) {
+        let msg = data.fout || 'onbekende fout';
+        if (data.hint) msg += ' — ' + data.hint;
+        zetGitStatus(msg, 'fout');
+        return;
+      }
+      zetGitStatus('Gecommit en gepusht: "' + data.bericht + '". ' +
+        'GitHub Pages werkt over 1-2 min bij.', 'ok');
+      laadGitStatus();
+    } catch (err) {
+      zetGitStatus('Fout: ' + err.message, 'fout');
+    } finally {
+      gitCommitKnop.disabled = false;
+    }
+  });
+
+  function escapeHtml(s) {
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
   // ---------- Start ----------
   laadSets();
+  laadGitStatus();
   </script>
 </body>
 </html>
@@ -818,7 +1060,6 @@ def open_browser_na_vertraging(url, seconden=1.0):
 
 
 def main():
-    # Data-map check
     if not DATA_DIR.exists():
         print(f"Let op: {DATA_DIR} bestaat niet. Maak de map aan of pas DATA_DIR aan.")
     else:
@@ -829,7 +1070,7 @@ def main():
 
     print()
     print("=" * 60)
-    print("  Manager — sets & QR")
+    print("  Manager — sets, QR & Git")
     print("=" * 60)
     print(f"  Open: {url}")
     print("  Stop: Ctrl+C in dit venster")
